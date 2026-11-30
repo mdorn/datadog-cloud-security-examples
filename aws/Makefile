@@ -42,6 +42,10 @@ app-local:
 # Scenario 02: set the GitHub repo variables the ECS workflow needs from terraform outputs.
 # Secrets are separate (prompted, never echoed): gh secret set DD_API_KEY; gh secret set DD_APP_KEY
 gh-vars:
+	@$(TF) output -raw ecs_cluster_name >/dev/null 2>&1 || { \
+	  echo "Scenario 02 isn't deployed (no ECS outputs in state)."; \
+	  echo "Set enable_ecs = true in terraform/terraform.tfvars, then make plan && make apply."; \
+	  exit 1; }
 	gh variable set AWS_ROLE_ARN       --body "$$($(TF) output -raw github_actions_role_arn)"
 	gh variable set AWS_REGION         --body "$$($(TF) output -raw region)"
 	gh variable set ECR_REPOSITORY     --body "$$($(TF) output -raw ecr_repository_name)"
