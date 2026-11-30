@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       fail_on:
-        description: "Fail the pipeline on vulnerabilities at or above this severity (the image is vulnerable on purpose, so 'none' by default)"
+        description: "Block the deploy on vulnerabilities at or above this severity ('none' = report only; the image is vulnerable on purpose)"
         type: choice
         options: [none, high, critical]
         default: none
@@ -83,12 +83,12 @@ jobs:
           DD_SITE: ${{ vars.DD_SITE || 'datadoghq.com' }}
           IMAGE: ${{ steps.build.outputs.image }}
           FAIL_ON: ${{ inputs.fail_on || 'none' }}
-        # Exit code 2 when --fail-on matches; "none" only reports.
+        # --fail-on X exits 2 if any vulnerability has severity >= X. "none" is the lowest
+        # severity, not "off" (it fails on everything), so only pass the flag for high/critical.
         run: |
-          datadog-security-cli image "$IMAGE" \
-            --dockerfile aws/app/Dockerfile \
-            --fail-on "$FAIL_ON" \
-            --tag service:todo-app-ecs
+          args=(--dockerfile aws/app/Dockerfile --tag service:todo-app-ecs)
+          if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
+          datadog-security-cli image "$IMAGE" "${args[@]}"
 
       - name: Push image
         env:
