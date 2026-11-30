@@ -27,6 +27,18 @@ resource "aws_subnet" "public" {
   tags = { Name = "${local.name_prefix}-public" }
 }
 
+# Second public subnet in another AZ: the scenario 02 ALB needs two AZs.
+resource "aws_subnet" "public_b" {
+  vpc_id            = aws_vpc.lab.id
+  cidr_block        = var.public_subnet_b_cidr
+  availability_zone = data.aws_availability_zones.available.names[1]
+
+  # INTENTIONAL: auto-assign public IPs -> CSPM subnet finding
+  map_public_ip_on_launch = true
+
+  tags = { Name = "${local.name_prefix}-public-b" }
+}
+
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.lab.id
 
@@ -40,6 +52,11 @@ resource "aws_route_table" "public" {
 
 resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
+}
+
+resource "aws_route_table_association" "public_b" {
+  subnet_id      = aws_subnet.public_b.id
   route_table_id = aws_route_table.public.id
 }
 

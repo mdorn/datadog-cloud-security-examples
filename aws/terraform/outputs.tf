@@ -33,3 +33,20 @@ output "ssm_command" {
   description = "Open a shell on the instance."
   value       = "aws ssm start-session --region ${var.region} --target ${aws_instance.app.id}"
 }
+
+# ---------------------------------------------------------------------------
+# Scenario 02 (enable_ecs = true)
+# ---------------------------------------------------------------------------
+
+output "ecs_cluster_name" {
+  value = one(module.ecs[*].cluster_name)
+}
+
+output "ecr_repository_url" {
+  value = one(module.ecs[*].ecr_repository_url)
+}
+
+output "ecs_ami_name" {
+  description = "The old ECS-optimized AMI actually picked."
+  value       = one(module.ecs[*].ami_name)
+}
