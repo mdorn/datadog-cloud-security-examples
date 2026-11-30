@@ -132,3 +132,14 @@ variable "github_repository" {
   type        = string
   default     = "mdorn/datadog-cloud-security-examples"
 }
+
+variable "github_oidc_immutable_subject_prefix" {
+  description = <<-EOT
+    The repo's immutable OIDC subject prefix, for repos with use_immutable_subject = true
+    (owner and repo IDs are embedded, e.g. "repo:owner@123/name@456"). Find it with:
+      gh api repos/OWNER/REPO/actions/oidc/customization/sub --jq .sub_claim_prefix
+    Set to "" if the repo uses the classic subject only.
+  EOT
+  type        = string
+  default     = "repo:mdorn@81092/datadog-cloud-security-examples@1470650389"
+}

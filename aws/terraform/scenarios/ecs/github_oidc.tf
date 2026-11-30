@@ -2,6 +2,9 @@
 # GitHub Actions -> AWS through OIDC (no long-lived keys in GitHub).
 # The account already has the GitHub OIDC provider, so it is looked up, not created.
 # Only workflows on the main branch of var.github_repository can assume the role.
+# GitHub sends one of two subject formats: the classic "repo:owner/name:ref:..." or, when
+# the repo opts into immutable subjects, "repo:owner@<id>/name@<id>:ref:..." (IDs survive
+# renames). Both are allowed, each pinned to refs/heads/main.
 # ---------------------------------------------------------------------------
 data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
@@ -25,7 +28,10 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values = compact([
+        "repo:${var.github_repository}:ref:refs/heads/main",
+        var.github_oidc_immutable_subject_prefix == "" ? "" : "${var.github_oidc_immutable_subject_prefix}:ref:refs/heads/main",
+      ])
     }
   }
 }

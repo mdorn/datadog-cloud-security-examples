@@ -53,3 +53,8 @@ variable "datadog_api_key" {
 variable "datadog_site" {
   type = string
 }
+
+variable "github_oidc_immutable_subject_prefix" {
+  description = "Immutable OIDC subject prefix (repo:owner@ID/name@ID), or \"\" for the classic subject only."
+  type        = string
+}

@@ -107,9 +107,15 @@ resource "aws_ecs_task_definition" "datadog_agent" {
 
       linuxParameters = {
         capabilities = {
-          add = ["SYS_ADMIN", "SYS_RESOURCE", "SYS_PTRACE", "NET_ADMIN", "NET_BROADCAST", "NET_RAW", "IPC_LOCK", "CHOWN"]
+          add  = ["SYS_ADMIN", "SYS_RESOURCE", "SYS_PTRACE", "NET_ADMIN", "NET_BROADCAST", "NET_RAW", "IPC_LOCK", "CHOWN"]
+          drop = []
         }
       }
+
+      # ECS stores these as empty lists; declaring them avoids a perpetual replace on every plan.
+      portMappings   = []
+      systemControls = []
+      volumesFrom    = []
 
       healthCheck = {
         command     = ["CMD-SHELL", "agent health"]
