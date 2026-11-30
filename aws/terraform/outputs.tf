@@ -50,3 +50,20 @@ output "ecs_ami_name" {
   description = "The old ECS-optimized AMI actually picked."
   value       = one(module.ecs[*].ami_name)
 }
+
+output "ecs_app_url" {
+  description = "Public URL of todo-app-ecs (ALB). Serves 503 until the first pipeline run."
+  value       = one(module.ecs[*].app_url)
+}
+
+output "ecs_service_name" {
+  value = one(module.ecs[*].service_name)
+}
+
+output "ecs_task_family" {
+  value = one(module.ecs[*].task_family)
+}
+
+output "ecs_container_name" {
+  value = one(module.ecs[*].container_name)
+}
