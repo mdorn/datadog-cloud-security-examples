@@ -21,9 +21,14 @@ variable "name_prefix" {
 }
 
 variable "vm_size" {
-  description = "VM size. Standard_B2als_v2 (2 vCPU, 4 GB) fits the Agent + the app; Standard_B2s isn't offered to every subscription."
+  description = <<-EOT
+    VM size. Standard_D2as_v4 (2 vCPU, 8 GB, SCSI disks) has quota in most subscriptions.
+    B-series sizes are cheaper but often blocked: Standard_B2s may be "NotAvailableForSubscription"
+    and Standard_B2als_v2 often has 0 cores of quota. v6 sizes (e.g. Standard_D2als_v6) need NVMe
+    disks, which this config doesn't set. Check quota first: az vm list-usage --location <region>
+  EOT
   type        = string
-  default     = "Standard_B2als_v2"
+  default     = "Standard_D2as_v4"
 }
 
 variable "image_version" {

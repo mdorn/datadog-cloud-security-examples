@@ -4,7 +4,7 @@ subscription_id = "00000000-0000-0000-0000-000000000000" # az account show --que
 owner           = "you@example.com"
 location        = "eastus"
 
-# vm_size       = "Standard_B2als_v2"
+# vm_size       = "Standard_D2as_v4"  # check quota: az vm list-usage --location eastus
 # image_version = "22.04.202312060"   # an old build on purpose
 
 # Optional Datadog Agent on the VM (needs TF_VAR_datadog_api_key)
