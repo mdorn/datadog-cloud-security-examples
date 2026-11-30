@@ -64,12 +64,34 @@ Internet → public ALB (E9) → container instance with critical vulns (E1; ima
 IMDSv1 (E3) → instance role credentials (E18; the task role E13 is the app's own path) → S3
 bucket with SSNs (#11).
 
+## Scenario 03: Azure VM to sensitive storage (`CLOUD=azure`)
+
+Same app image and boot script as scenario 01 (#8, #12 to #17 apply), as `todo-app-azure`.
+
+| # | Where | Weakness | Expected Datadog finding |
+|---|---|---|---|
+| A1 | `infra/azure/terraform/network.tf` | NSG allows 0.0.0.0/0 on tcp/80 | Misconfiguration: NSG open to the world; VM publicly accessible |
+| A2 | `infra/azure/terraform/network.tf` | Public IP on the VM's NIC | Feeds "publicly accessible" in the attack path |
+| A3 | `infra/azure/terraform/network.tf` | No NSG / VNet flow logs | Misconfiguration: flow logging |
+| A4 | `infra/azure/terraform/variables.tf` + `vm.tf` | Ubuntu 22.04 image from December 2023 (`22.04.202312060`) | Host vulnerabilities |
+| A5 | `infra/azure/terraform/storage.tf` | Min TLS 1.0, shared key access on, public network access, no versioning/soft delete, no infrastructure encryption | Storage account misconfigurations |
+| A6 | `infra/azure/terraform/vm.tf` | No encryption at host, no disk encryption set, image-default patching | VM / disk encryption and patching misconfigurations |
+| A7 | `infra/azure/terraform/iam.tf` | VM managed identity has Storage Blob Data Reader on the storage account | Edge from VM to sensitive storage |
+| A8 | `infra/azure/terraform/storage.tf` + `data/` | Synthetic SSNs in `customer-records/exports/` | Crown jewel storage (marked by hand: Sensitive Data Scanner is S3-only) |
+
+### The attack path in one line
+
+Internet → public Azure VM (A1, A2) with critical vulns (A4, #12, #15) → managed identity
+(A7) → storage account with SSNs (A8, marked crown jewel).
+
 ## Not done on purpose (safety)
 
 - No SSH, no key pair, no Flask debug mode, no RCE-style endpoints.
 - The one injectable query (#16) is a read-only `SELECT` on the to-do SQLite file. No
   stacked queries, no extension loading, nothing sensitive in that database.
 - Bucket stays private (public access block on). Exposure is through the role only.
+- Azure: the container is private (`allow_nested_items_to_be_public = false`); exposure is
+  through the VM identity only. No SSH rule; the required admin key is generated and unused.
 - Scenario 02: the container instance accepts traffic only from the ALB, the deploy role
   trusts only the main branch of this repo, and the Datadog API key is injected from
   Secrets Manager rather than as a plain task definition env var.

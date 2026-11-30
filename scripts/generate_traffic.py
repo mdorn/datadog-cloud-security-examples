@@ -8,11 +8,11 @@ Phase 2 (attacks): read-only SQL injection payloads against /search, for App and
 Protection attack traces and signals. Nothing destructive: no DROP/UPDATE/stacked
 queries (see CLAUDE.md ground rule 2). Only point this at the lab's own apps.
 
-Targets come from terraform outputs (app_url for EC2, ecs_app_url for ECS) unless --url
-is given. Requests carry User-Agent "dd-attack-path-lab-traffic/1.0" for easy filtering.
+Targets come from terraform outputs unless --url is given: ec2 (infra/aws app_url),
+ecs (infra/aws ecs_app_url), azure (infra/azure app_url). Undeployed targets are skipped. Requests carry User-Agent "dd-attack-path-lab-traffic/1.0" for easy filtering.
 
 Usage:
-  python3 scripts/generate_traffic.py                      # both apps from terraform outputs
+  python3 scripts/generate_traffic.py                      # every deployed app (ec2, ecs, azure)
   python3 scripts/generate_traffic.py --target ecs --rounds 3
   python3 scripts/generate_traffic.py --url http://localhost:8080
 """
@@ -27,8 +27,14 @@ import urllib.request
 from pathlib import Path
 
 USER_AGENT = "dd-attack-path-lab-traffic/1.0"
-TERRAFORM_DIR = Path(__file__).resolve().parent.parent / "infra" / "aws" / "terraform"
-OUTPUTS = {"ec2": "app_url", "ecs": "ecs_app_url"}
+INFRA = Path(__file__).resolve().parent.parent / "infra"
+# target -> (terraform dir, output holding its URL)
+OUTPUTS = {
+    "ec2": (INFRA / "aws" / "terraform", "app_url"),
+    "ecs": (INFRA / "aws" / "terraform", "ecs_app_url"),
+    "azure": (INFRA / "azure" / "terraform", "app_url"),
+}
+GROUPS = {"all": ["ec2", "ecs", "azure"], "aws": ["ec2", "ecs"], "both": ["ec2", "ecs"]}
 
 TASKS = [
     "Buy milk and eggs",
@@ -135,9 +141,9 @@ def run_target(name, base, rounds, delay):
     return True
 
 
-def terraform_output(key):
+def terraform_output(tf_dir, key):
     try:
-        out = subprocess.run(["terraform", f"-chdir={TERRAFORM_DIR}", "output", "-raw", key],
+        out = subprocess.run(["terraform", f"-chdir={tf_dir}", "output", "-raw", key],
                              capture_output=True, text=True, check=False)
     except FileNotFoundError:
         sys.exit("terraform not found; pass --url instead.")
@@ -147,7 +153,8 @@ def terraform_output(key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--target", choices=["ec2", "ecs", "both"], default="both")
+    parser.add_argument("--target", choices=["ec2", "ecs", "azure", "aws", "all", "both"], default="all",
+                        help="aws = ec2+ecs (both is an alias); all = ec2+ecs+azure")
     parser.add_argument("--url", help="explicit base URL (skips terraform outputs)")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--delay", type=float, default=0.5, help="seconds between requests")
@@ -156,14 +163,15 @@ def main():
     if args.url:
         targets = [("custom", args.url.rstrip("/"))]
     else:
-        names = ["ec2", "ecs"] if args.target == "both" else [args.target]
+        names = GROUPS.get(args.target, [args.target])
         targets = []
         for name in names:
-            url = terraform_output(OUTPUTS[name])
+            tf_dir, key = OUTPUTS[name]
+            url = terraform_output(tf_dir, key)
             if url:
                 targets.append((name, url.rstrip("/")))
             else:
-                print(f"note: no '{OUTPUTS[name]}' terraform output; skipping {name}")
+                print(f"note: no '{key}' output in {tf_dir.relative_to(INFRA.parent)}; skipping {name}")
         if not targets:
             sys.exit("no targets: deploy first or pass --url")
 

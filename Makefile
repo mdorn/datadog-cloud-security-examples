@@ -12,7 +12,7 @@ endef
 # findings and keeps attack paths from forming. Push that commit so Datadog can resolve it.
 export TF_VAR_git_commit_sha := $(shell git log -1 --format=%H -- app 2>/dev/null)
 
-.PHONY: init fmt validate plan apply destroy output shell scan data app-local gh-vars traffic
+.PHONY: init fmt validate plan apply destroy output shell scan data app-local gh-vars traffic azure-state
 
 init:
 	$(TF) init
@@ -35,13 +35,24 @@ destroy:
 output:
 	$(TF) output
 
+# AWS: interactive SSM session. Azure has no SSH, so this runs one command through
+# az vm run-command:  make shell CLOUD=azure CMD="docker ps"
+CMD ?= docker ps; systemctl is-active datadog-agent
 shell:
+ifeq ($(CLOUD),azure)
+	eval "$$($(TF) output -raw run_command) --scripts '$(CMD)' --query 'value[0].message' -o tsv"
+else
 	$(require_aws)
 	eval "$$($(TF) output -raw ssm_command)"
+endif
 
 scan:
 	$(require_aws)
 	./scripts/trigger_scan.sh
+
+# Azure, once: create the Terraform state backend (resource group, storage account, container).
+azure-state:
+	./scripts/azure_bootstrap_state.sh
 
 data:
 	python3 scripts/generate_fake_ssns.py > data/customer_records.txt
@@ -68,6 +79,7 @@ gh-vars:
 	gh variable set DD_SITE            --body "$$($(TF) output -raw datadog_site)"
 
 # Demo traffic: legit requests, then read-only SQL injection payloads against /search.
-# Hits the EC2 and ECS apps from terraform outputs. Example: make traffic ARGS="--target ecs --rounds 3"
+# Hits every deployed app (EC2, ECS, Azure) from terraform outputs.
+# Example: make traffic ARGS="--target azure --rounds 3"
 traffic:
 	python3 scripts/generate_traffic.py $(ARGS)

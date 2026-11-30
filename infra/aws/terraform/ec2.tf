@@ -32,6 +32,8 @@ locals {
 
   user_data = templatefile("${path.module}/../../shared/templates/user_data.sh.tftpl", {
     app_files             = local.app_files
+    service               = "todo-app"
+    host_tags             = ["cloud:aws"]
     install_datadog_agent = var.install_datadog_agent
     datadog_api_key       = var.datadog_api_key
     datadog_site          = var.datadog_site

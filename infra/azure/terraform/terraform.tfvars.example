@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (gitignored) and edit.
+
+subscription_id = "00000000-0000-0000-0000-000000000000" # az account show --query id -o tsv
+owner           = "you@example.com"
+location        = "eastus"
+
+# vm_size       = "Standard_B2als_v2"
+# image_version = "22.04.202312060"   # an old build on purpose
+
+# Optional Datadog Agent on the VM (needs TF_VAR_datadog_api_key)
+install_datadog_agent = true
+datadog_site          = "datadoghq.com"

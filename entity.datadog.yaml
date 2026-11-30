@@ -56,3 +56,30 @@ datadog:
     - repositoryURL: https://github.com/mdorn/datadog-cloud-security-examples.git
       paths:
         - app/**
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: todo-app-azure # DD_SERVICE: local.service in infra/azure/terraform/providers.tf
+  displayName: Lab To-Do app (Azure)
+  description: Same to-do app, built and run on a public Azure VM from custom data (scenario 03).
+  links:
+    - name: Source code
+      type: repo
+      provider: github
+      url: https://github.com/mdorn/datadog-cloud-security-examples/tree/main/app
+    - name: Azure infrastructure (Terraform)
+      type: repo
+      provider: github
+      url: https://github.com/mdorn/datadog-cloud-security-examples/tree/main/infra/azure/terraform
+spec:
+  lifecycle: experimental
+  tier: low
+  type: web
+  languages:
+    - python
+datadog:
+  codeLocations:
+    - repositoryURL: https://github.com/mdorn/datadog-cloud-security-examples.git
+      paths:
+        - app/**
