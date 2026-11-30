@@ -1,8 +1,9 @@
 TF := terraform -chdir=terraform
 
-# Datadog source code integration: deploy metadata for the commit you are on.
-# Commit and push first, or Datadog cannot resolve the SHA.
-export TF_VAR_git_commit_sha := $(shell git rev-parse HEAD 2>/dev/null)
+# Datadog source code integration: the last commit that changed app/ (not HEAD), so the EC2
+# instance is only replaced when the app changes. Replacing it on every commit resets its
+# findings and keeps attack paths from forming. Push that commit so Datadog can resolve it.
+export TF_VAR_git_commit_sha := $(shell git log -1 --format=%H -- app 2>/dev/null)
 
 .PHONY: init fmt validate plan apply destroy output shell scan data app-local gh-vars traffic
 
@@ -35,6 +36,7 @@ scan:
 
 data:
 	python3 scripts/generate_fake_ssns.py > data/customer_records.txt
+	python3 scripts/generate_fake_ssns.py --csv > data/customer_records.csv
 
 app-local:
 	docker build -t todo-lab app && docker run --rm -p 8080:5000 todo-lab

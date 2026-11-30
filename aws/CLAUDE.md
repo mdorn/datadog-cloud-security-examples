@@ -145,9 +145,11 @@ data template, and cloud-init writes it to `/opt/todo-app`, then runs
 - Boot logs: `/var/log/cloud-init-output.log` on the instance.
 - Source code integration: `docker build` gets `DD_GIT_REPOSITORY_URL` and
   `DD_GIT_COMMIT_SHA` as build args from `var.git_repository_url` / `var.git_commit_sha`.
-  The Makefile exports `TF_VAR_git_commit_sha=$(git rev-parse HEAD)`; when running
-  `terraform` directly, export it yourself. **Commit and push before apply** so Datadog
-  can resolve the SHA. A new SHA changes user data, so the instance is replaced.
+  The Makefile exports `TF_VAR_git_commit_sha` as the **last commit that touched `app/`**
+  (`git log -1 --format=%H -- app`), not HEAD. A new SHA changes user data and replaces the
+  instance, and every replacement resets the instance's findings (and any attack path), so
+  it should only happen when the app changes. When running `terraform` directly, export
+  the same value yourself. **Push that commit before apply** so Datadog can resolve it.
 
 ## Scenario 02: CI/CD to ECS
 

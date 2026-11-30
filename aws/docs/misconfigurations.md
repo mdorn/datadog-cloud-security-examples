@@ -18,7 +18,7 @@ Datadog UI after the first scan and update this table.
 | 8 | `templates/user_data.sh.tftpl` | unattended-upgrades disabled | Keeps #7 from self-healing |
 | 9 | `terraform/iam.tf` | Web host role can `s3:GetObject` / `s3:ListBucket` on the sensitive bucket | Edge from host to sensitive data in the attack path |
 | 10 | `terraform/s3.tf` | No versioning, no access logging | Misconfiguration: S3 versioning / access logging |
-| 11 | `data/customer_records.txt` | 25 synthetic SSNs in S3 | Sensitive Data Scanner: US Social Security Number |
+| 11 | `data/customer_records.txt` + `.csv` | 25 synthetic SSNs in S3 (same records, text and CSV) | Sensitive Data Scanner: US Social Security Number |
 | 12 | `app/Dockerfile` | `python:3.9-buster` base (EOL Debian 10 + Python 3.9) | Container image vulnerabilities (OS packages) |
 | 13 | `app/Dockerfile` | Explicit apt installs frozen at buster versions (imagemagick, libxml2, openssl, curl, sudo, git) | Container image vulnerabilities (OS packages) |
 | 14 | `app/Dockerfile` | Container runs as root | Container misconfiguration (if the Agent is installed) |
@@ -55,12 +55,14 @@ in GitHub Actions and runs as `todo-app-ecs`.
 | E14 | `scenarios/ecs/app.tf` | Log group without KMS | Misconfiguration: CloudWatch log group encryption |
 | E15 | `scenarios/ecs/datadog_agent.tf` | Secret uses the AWS-managed key | Misconfiguration: Secrets Manager CMK |
 | E16 | `.github/workflows/ecs-build-scan-deploy.yml` | Scan is report-only by default (`fail_on = none`) | CI scan results in Cloud Security Vulnerabilities; vulnerable image still deploys |
+| E18 | `scenarios/ecs/iam.tf` | **Container instance role** can also read the sensitive bucket (any container can use it via IMDSv1, hop limit 2) | The IAM edge Datadog evaluates for the ECS attack path (task roles aren't modeled) |
 | E17 | `scenarios/ecs/github_oidc.tf` | `ecs:RegisterTaskDefinition` on `*` (AWS has no resource-level scoping) | Possible IAM finding (expected, scoped as far as AWS allows) |
 
 ### The attack path in one line
 
-Internet → public ALB (E9) → `todo-app-ecs` with critical vulns (#12, #15, E1) on an IMDSv1
-host (E3) → task role credentials (E13) → S3 bucket with SSNs (#11).
+Internet → public ALB (E9) → container instance with critical vulns (E1; image #12, #15) and
+IMDSv1 (E3) → instance role credentials (E18; the task role E13 is the app's own path) → S3
+bucket with SSNs (#11).
 
 ## Not done on purpose (safety)
 
