@@ -11,3 +11,6 @@ aws_profile = "sandbox" # or remove to use the default credential chain
 install_datadog_agent = false
 # datadog_api_key     = "..."     # better: export TF_VAR_datadog_api_key
 datadog_site = "datadoghq.com"
+
+# Scenario 02: GitHub Actions -> ECR -> ECS behind a public ALB (needs the API key too)
+# enable_ecs = true

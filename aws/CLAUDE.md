@@ -8,7 +8,7 @@ A **deliberately insecure** AWS lab, deployed with Terraform, that produces a re
 **attack path / toxic combination** in **Datadog Cloud Security**. It is used for
 Datadog SE demos. It is built one scenario at a time.
 
-Scenario 01 (current) is this chain:
+Scenario 01 is this chain:
 
 ```
 Internet ──► EC2 (public IP, SG 0.0.0.0/0:80, IMDSv1, old Ubuntu AMI)
@@ -28,6 +28,21 @@ What Datadog should show for it:
 | APM + App and API Protection + Code Security (IAST, Runtime SCA) | `ddtrace-run` in the container, traces to the host Agent (needs `install_datadog_agent = true`) |
 | Sensitive Data Scanner (cloud storage) | `data/customer_records.txt` in the bucket (US SSN library rule) |
 | Attack path / toxic combination | Publicly reachable instance + critical vulns + role that can read sensitive S3 data |
+
+Scenario 02 (`enable_ecs = true`) runs the **same app image** through a CI/CD path and on ECS:
+
+```
+GitHub Actions (OIDC) ──► docker build ──► datadog-security-cli image scan ──► ECR (mutable tags)
+                                                                               └─► ECS deploy
+Internet ──► public ALB (HTTP only, 0.0.0.0/0:80)
+               └─ ECS service todo-app-ecs (EC2 launch type, old Amazon Linux 2 ECS AMI, IMDSv1)
+                    └─ Task role ──► s3:GetObject / s3:ListBucket ──► the same SSN bucket
+               └─ Datadog Agent daemon (APM, AAP, Workload Protection, SBOM, misconfigs)
+```
+
+It adds: CI image scan results (Cloud Security Vulnerabilities), host vulns from the 2023
+AL2 ECS-optimized AMI, ECR / ALB / ECS / Secrets Manager / CloudWatch misconfigurations,
+APM and app security for the `todo-app-ecs` service, and a second attack path through the ALB.
 
 The full list of intentional misconfigurations lives in
 [`docs/misconfigurations.md`](docs/misconfigurations.md). Update it whenever you add or
@@ -66,7 +81,8 @@ remove one.
 
 ```
 .
-├── ../entity.datadog.yaml     Software Catalog definition for todo-app (repo root)
+├── ../entity.datadog.yaml     Software Catalog definitions: todo-app, todo-app-ecs (repo root)
+├── ../.github/workflows/ecs-build-scan-deploy.yml   scenario 02 CI/CD (build, scan, ECR, ECS)
 ├── CLAUDE.md                  this file
 ├── README.md                  human quickstart
 ├── Makefile                   init / plan / apply / destroy / scan / shell shortcuts
@@ -90,6 +106,17 @@ remove one.
     ├── s3.tf        sensitive bucket + object
     ├── ec2.tf       old AMI, IMDSv1, user data
     ├── templates/user_data.sh.tftpl
+    ├── ecs.tf       scenario 02 module call (count = enable_ecs)
+    ├── scenarios/ecs/
+    │   ├── main.tf  variables.tf  outputs.tf  versions.tf
+    │   ├── ecr.tf           repo (mutable tags, no scan on push)
+    │   ├── cluster.tf       cluster, old AL2 ECS AMI, launch template, ASG
+    │   ├── alb.tf           public ALB, HTTP listener, target group, SGs
+    │   ├── app.tf           todo-app-ecs task definition + service
+    │   ├── datadog_agent.tf Agent daemon, API key in Secrets Manager
+    │   ├── iam.tf           instance / execution / task roles
+    │   ├── github_oidc.tf   deploy role for GitHub Actions (main branch only)
+    │   └── templates/ecs_user_data.yaml.tftpl
     └── terraform.tfvars.example
 ```
 
@@ -121,6 +148,36 @@ data template, and cloud-init writes it to `/opt/todo-app`, then runs
   `terraform` directly, export it yourself. **Commit and push before apply** so Datadog
   can resolve the SHA. A new SHA changes user data, so the instance is replaced.
 
+## Scenario 02: CI/CD to ECS
+
+Two delivery paths, same `app/` source:
+
+| | Scenario 01 (EC2) | Scenario 02 (ECS) |
+|---|---|---|
+| Build | on the instance, from user data | GitHub Actions |
+| Image scan | Agent / Agentless on the host | `datadog-security-cli` in CI, then Agent on ECS |
+| Registry | none | ECR |
+| Runs as | `docker run`, service `todo-app` | ECS service `todo-app-ecs` behind a public ALB |
+
+How it fits together:
+
+- Off by default. `enable_ecs = true` in `terraform.tfvars` (needs the Datadog API key,
+  like the EC2 Agent). Extra cost is about $35/month (ALB, t3.small, Secrets Manager).
+- Terraform creates the ECR repo, cluster, ALB, the first task definition revision, the
+  service and the Agent daemon. The pipeline owns the running image: the service has
+  `ignore_changes = [task_definition]`, and the workflow registers new revisions from the
+  **latest** revision, so task definition edits in Terraform reach ECS on the next run.
+- Until the first pipeline run pushes an image, the service can't pull `:latest` and the
+  ALB returns 503. That's expected.
+- GitHub needs secrets `DD_API_KEY` and `DD_APP_KEY` (scope `appsec_vm_read`), and repo
+  variables from `make gh-vars` (after apply). The workflow is skipped while `ECS_CLUSTER`
+  is unset.
+- The scan reports only by default. Dispatch the workflow with `fail_on = high` or
+  `critical` to demo a blocked deploy (the CLI exits 2).
+- The deploy role trusts only `repo:<github_repository>:ref:refs/heads/main`, through the
+  account's existing GitHub OIDC provider (looked up, not created).
+- Shell on the container instance: SSM (`aws ssm start-session --target <instance-id>`).
+
 ## Datadog setup (outside this repo)
 
 The lab only creates the vulnerable resources. The Datadog side is set up once per
@@ -146,6 +203,10 @@ sandbox account:
    the tracer's `DD_GIT_*` env vars. Those env vars power in-context code links in
    traces, IAST/AAP vulns and profiles. Keep `metadata.name` equal to `DD_SERVICE`.
 
+5. Scenario 02: the CI image scan needs an **app key with `appsec_vm_read`** (GitHub
+   secret `DD_APP_KEY`). Optionally enable Agentless **ECR registry scanning** in the
+   lab's region to also scan the pushed images in the registry.
+
 The bucket uses SSE-S3 (AES256), not KMS, so the Agentless scanner needs no extra key
 grants.
 
@@ -158,6 +219,7 @@ make apply                    # terraform apply (ask Matt first)
 make destroy                  # terraform destroy (ask Matt first)
 make shell                    # SSM session to the instance
 make scan                     # on-demand Agentless scan (needs DD_API_KEY, DD_APP_KEY, DD_SITE)
+make gh-vars                  # scenario 02: set GitHub repo variables from terraform outputs
 python3 scripts/generate_fake_ssns.py > data/customer_records.txt
 cd terraform && terraform fmt -recursive && terraform validate
 ```
@@ -178,7 +240,10 @@ cd app && docker build -t todo-lab . && docker run --rm -p 8080:5000 todo-lab
 - Vulnerable versions: pin exact versions, and add the CVE IDs in a comment next to the pin.
   Before adding a pin, check it still installs on the base image (old pins often
   conflict, for example `requests==2.19.1` needs `urllib3<1.24`).
-- Keep costs low: `t3.micro` default, one AZ, no NAT gateway.
+- Keep costs low: `t3.micro` default, one AZ, no NAT gateway. (Scenario 02 adds a second
+  public subnet only because the ALB needs two AZs; the container instance stays in one.)
+- Scenario 02 resources are named `${name_prefix}-ecs-*` and tagged `service=todo-app-ecs`,
+  overriding the provider default `service=todo-app`.
 
 ## Known gotchas
 
@@ -188,6 +253,9 @@ cd app && docker build -t todo-lab . && docker run --rm -p 8080:5000 todo-lab
 - `python:3.9-buster` is EOL; its apt sources are repointed to `archive.debian.org`
   in the Dockerfile. If that mirror ever breaks, drop the `apt-get` step; the base image
   alone still carries hundreds of CVEs.
+- Scenario 02's AMI (`amzn2-ami-ecs-kernel-5.10-hvm-2.0.2023*`) is deprecated too. If
+  AWS deregisters it, change `ecs_ami_name_pattern`. Amazon Linux 2 applies security
+  updates on first boot by default; the cloud-config sets `repo_upgrade: none` to stop that.
 - If your account enforces EBS encryption by default, the "unencrypted EBS" finding will
   not appear. Everything else still works.
 - First Datadog findings can take up to 12 h without `make scan`, and attack paths need

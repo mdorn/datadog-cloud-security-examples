@@ -4,8 +4,6 @@ Ideas for the next iterations. Pick one, build it, then move it to "Done".
 
 ## Next
 
-- [ ] **ECR delivery**: push the image to ECR instead of shipping it in user data
-      (adds registry image scanning and removes the 16 KB user data limit).
 - [ ] **Over-privileged role**: swap the scoped S3 read for `AmazonS3ReadOnlyAccess` or
       an `iam:PassRole` + `ec2:RunInstances` combo to show privilege escalation paths.
 - [ ] **Leaked secret on the host**: a fake AWS access key in an env file (secret scanning).
@@ -21,3 +19,5 @@ Ideas for the next iterations. Pick one, build it, then move it to "Done".
 ## Done
 
 - [x] Scenario 01: public EC2 + vulnerable container + role to S3 with SSNs (2026-11-24)
+- [x] Scenario 02: GitHub Actions build + Datadog CI image scan → ECR → ECS on an old AL2
+      AMI behind a public ALB, Agent daemon, task role to the same bucket (2026-11-30)
