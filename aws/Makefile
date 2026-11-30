@@ -4,7 +4,7 @@ TF := terraform -chdir=terraform
 # Commit and push first, or Datadog cannot resolve the SHA.
 export TF_VAR_git_commit_sha := $(shell git rev-parse HEAD 2>/dev/null)
 
-.PHONY: init fmt validate plan apply destroy output shell scan data app-local gh-vars
+.PHONY: init fmt validate plan apply destroy output shell scan data app-local gh-vars traffic
 
 init:
 	$(TF) init
@@ -54,3 +54,8 @@ gh-vars:
 	gh variable set ECS_TASK_FAMILY    --body "$$($(TF) output -raw ecs_task_family)"
 	gh variable set ECS_CONTAINER_NAME --body "$$($(TF) output -raw ecs_container_name)"
 	gh variable set DD_SITE            --body "$$($(TF) output -raw datadog_site)"
+
+# Demo traffic: legit requests, then read-only SQL injection payloads against /search.
+# Hits the EC2 and ECS apps from terraform outputs. Example: make traffic ARGS="--target ecs --rounds 3"
+traffic:
+	python3 scripts/generate_traffic.py $(ARGS)

@@ -24,6 +24,7 @@ Datadog UI after the first scan and update this table.
 | 14 | `app/Dockerfile` | Container runs as root | Container misconfiguration (if the Agent is installed) |
 | 15 | `app/requirements.txt` | Flask 1.1.4, Werkzeug 1.0.1, Jinja2 2.11.3, PyYAML 5.3.1 (critical), requests 2.19.1, urllib3 1.23, gunicorn 19.9.0 | Library vulnerabilities (critical and high) |
 | 16 | `app/app.py` (`GET /search`) | SQL injection: `q` interpolated into a `SELECT` with an f-string | SAST `python-security/variable-sql-statement-injection` (high); IAST SQL injection vulnerability once `/search` gets traffic; App and API Protection SQLi attack traces/signals for injection payloads |
+|  | `scripts/generate_traffic.py` (`make traffic`) | Drives #16: normal searches (IAST reports the vuln from these) and read-only injection payloads (AAP attack traces) | Filter on User-Agent `dd-attack-path-lab-traffic/1.0` |
 | 17 | `app/app.py` | `TODO_DB` falls back to a hard-coded `/tmp/todos.db` | SAST `python-security/hardcoded-tmp-file` (medium) |
 
 ### The attack path in one line
