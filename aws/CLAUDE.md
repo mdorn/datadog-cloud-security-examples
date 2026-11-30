@@ -174,8 +174,11 @@ How it fits together:
   is unset.
 - The scan reports only by default. Dispatch the workflow with `fail_on = high` or
   `critical` to demo a blocked deploy (the CLI exits 2).
-- The deploy role trusts only `repo:<github_repository>:ref:refs/heads/main`, through the
-  account's existing GitHub OIDC provider (looked up, not created).
+- The deploy role trusts only the repo's `main` branch, through the account's existing
+  GitHub OIDC provider (looked up, not created). It accepts both subject formats: classic
+  `repo:<github_repository>:ref:refs/heads/main` and, because this repo uses GitHub's
+  immutable subjects, `<github_oidc_immutable_subject_prefix>:ref:refs/heads/main`
+  (`gh api repos/OWNER/REPO/actions/oidc/customization/sub --jq .sub_claim_prefix`).
 - Shell on the container instance: SSM (`aws ssm start-session --target <instance-id>`).
 
 ## Datadog setup (outside this repo)
