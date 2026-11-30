@@ -21,7 +21,9 @@ EOF
 export DEBIAN_FRONTEND=noninteractive
 APT_OPTS="-o DPkg::Lock::Timeout=600 -y --no-install-recommends"
 apt-get -o DPkg::Lock::Timeout=600 update
-apt-get $APT_OPTS install docker.io
+# docker-buildx gives Docker 29 its BuildKit builder. Without it Docker falls back to the
+# deprecated legacy builder, which commits a container per Dockerfile step (~30 s each here).
+apt-get $APT_OPTS install docker.io docker-buildx
 systemctl enable --now docker
 
 # ---------------------------------------------------------------------------
@@ -118,7 +120,8 @@ set -x
 # ---------------------------------------------------------------------------
 # 5. Build and run the container
 # ---------------------------------------------------------------------------
-docker build \
+DOCKER_BUILDKIT=1 docker build \
+  --progress=plain \
   --build-arg DD_GIT_REPOSITORY_URL='${git_repository_url}' \
   --build-arg DD_GIT_COMMIT_SHA='${git_commit_sha}' \
   -t todo-app:lab $APP_DIR

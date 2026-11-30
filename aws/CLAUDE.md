@@ -142,7 +142,9 @@ data template, and cloud-init writes it to `/opt/todo-app`, then runs
   base64gzip(...)`; cloud-init unpacks it), about 7.7 KB today, and a precondition checks
   the gzipped size. If the app grows past that, move delivery to an S3 prefix or ECR
   (ECR also adds a registry-scanning demo).
-- Boot logs: `/var/log/cloud-init-output.log` on the instance.
+- Boot logs: `/var/log/cloud-init-output.log` on the instance. The image is built with
+  BuildKit (`docker-buildx` is installed next to `docker.io`); Docker 29's legacy builder
+  took ~15 minutes to boot the app instead of ~5.
 - Source code integration: `docker build` gets `DD_GIT_REPOSITORY_URL` and
   `DD_GIT_COMMIT_SHA` as build args from `var.git_repository_url` / `var.git_commit_sha`.
   The Makefile exports `TF_VAR_git_commit_sha` as the **last commit that touched `app/`**
