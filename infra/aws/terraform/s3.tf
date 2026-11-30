@@ -33,8 +33,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "sensitive" {
 resource "aws_s3_object" "customer_records" {
   bucket       = aws_s3_bucket.sensitive.id
   key          = "exports/customer_records.txt"
-  source       = "${path.module}/../data/customer_records.txt"
-  etag         = filemd5("${path.module}/../data/customer_records.txt")
+  source       = "${path.module}/../../../data/customer_records.txt"
+  etag         = filemd5("${path.module}/../../../data/customer_records.txt")
   content_type = "text/plain"
 }
 
@@ -43,7 +43,7 @@ resource "aws_s3_object" "customer_records" {
 resource "aws_s3_object" "customer_records_csv" {
   bucket       = aws_s3_bucket.sensitive.id
   key          = "exports/customer_records.csv"
-  source       = "${path.module}/../data/customer_records.csv"
-  etag         = filemd5("${path.module}/../data/customer_records.csv")
+  source       = "${path.module}/../../../data/customer_records.csv"
+  etag         = filemd5("${path.module}/../../../data/customer_records.csv")
   content_type = "text/csv"
 }

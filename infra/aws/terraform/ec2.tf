@@ -21,7 +21,7 @@ data "aws_ami" "old_ubuntu" {
 }
 
 locals {
-  app_dir = "${path.module}/../app"
+  app_dir = "${path.module}/../../../app" # shared with every cloud (repo root app/)
 
   # Every file under app/ is shipped inside user data (see CLAUDE.md "How the app gets onto the instance").
   app_files = {
@@ -30,8 +30,10 @@ locals {
     if !strcontains(f, "__pycache__") && !endswith(f, ".pyc")
   }
 
-  user_data = templatefile("${path.module}/templates/user_data.sh.tftpl", {
+  user_data = templatefile("${path.module}/../../shared/templates/user_data.sh.tftpl", {
     app_files             = local.app_files
+    service               = "todo-app"
+    host_tags             = ["cloud:aws"]
     install_datadog_agent = var.install_datadog_agent
     datadog_api_key       = var.datadog_api_key
     datadog_site          = var.datadog_site

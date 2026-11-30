@@ -21,3 +21,5 @@ Ideas for the next iterations. Pick one, build it, then move it to "Done".
 - [x] Scenario 01: public EC2 + vulnerable container + role to S3 with SSNs (2026-11-24)
 - [x] Scenario 02: GitHub Actions build + Datadog CI image scan → ECR → ECS on an old AL2
       AMI behind a public ALB, Agent daemon, task role to the same bucket (2026-11-30)
+- [x] Restructure for multi-cloud (shared `app/`, `infra/<cloud>/terraform`) and scenario 03:
+      public Azure VM + managed identity to storage with synthetic SSNs (2026-11-30)

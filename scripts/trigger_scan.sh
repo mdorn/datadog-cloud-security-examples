@@ -8,7 +8,7 @@ set -euo pipefail
 : "${DD_APP_KEY:?set DD_APP_KEY}"
 DD_SITE="${DD_SITE:-datadoghq.com}"
 
-cd "$(dirname "$0")/../terraform"
+cd "$(dirname "$0")/../infra/aws/terraform"
 INSTANCE_ARN="$(terraform output -raw instance_arn)"
 BUCKET_ARN="$(terraform output -raw sensitive_bucket_arn)"
 
