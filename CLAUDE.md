@@ -79,60 +79,64 @@ remove one.
 
 ## Layout
 
+Shared, cloud-neutral assets live at the repo root; each cloud's Terraform lives under
+`infra/<cloud>/terraform`. Run everything from the repo root (`make plan CLOUD=aws`).
+
 ```
 .
-├── ../entity.datadog.yaml     Software Catalog definitions: todo-app, todo-app-ecs (repo root)
-├── ../.github/workflows/ecs-build-scan-deploy.yml   scenario 02 CI/CD (build, scan, ECR, ECS)
 ├── CLAUDE.md                  this file
 ├── README.md                  human quickstart
-├── Makefile                   init / plan / apply / destroy / scan / shell shortcuts
-├── app/                       containerized Flask to-do app
+├── Makefile                   init / plan / apply / destroy / scan / shell / traffic (CLOUD=aws|azure)
+├── entity.datadog.yaml        Software Catalog definitions: todo-app, todo-app-ecs
+├── .github/workflows/ecs-build-scan-deploy.yml   scenario 02 CI/CD (build, scan, ECR, ECS)
+├── app/                       containerized Flask to-do app (shared by every cloud)
 │   ├── Dockerfile             EOL base image + extra apt packages (INTENTIONAL)
 │   ├── requirements.txt       pinned vulnerable libraries (INTENTIONAL)
 │   ├── app.py
 │   └── templates/index.html
 ├── data/
-│   └── customer_records.txt   synthetic SSNs, uploaded to S3
+│   └── customer_records.txt/.csv   synthetic SSNs, uploaded to cloud storage
 ├── docs/
 │   ├── misconfigurations.md   every intentional weakness and the finding it should cause
 │   └── roadmap.md             next scenarios to add
 ├── scripts/
-│   ├── generate_fake_ssns.py  regenerates data/customer_records.txt
+│   ├── generate_fake_ssns.py  regenerates data/customer_records.{txt,csv}
 │   ├── generate_traffic.py    demo traffic: legit requests + read-only SQLi payloads
-│   └── trigger_scan.sh        Datadog Agentless on-demand scan for the EC2 and bucket
-└── terraform/
-    ├── versions.tf  providers.tf  variables.tf  outputs.tf
-    ├── network.tf   VPC, public subnet, IGW, open SG
-    ├── iam.tf       instance role + profile
-    ├── s3.tf        sensitive bucket + object
-    ├── ec2.tf       old AMI, IMDSv1, user data
-    ├── templates/user_data.sh.tftpl
-    ├── ecs.tf       scenario 02 module call (count = enable_ecs)
-    ├── scenarios/ecs/
-    │   ├── main.tf  variables.tf  outputs.tf  versions.tf
-    │   ├── ecr.tf           repo (mutable tags, no scan on push)
-    │   ├── cluster.tf       cluster, old AL2 ECS AMI, launch template, ASG
-    │   ├── alb.tf           public ALB, HTTP listener, target group, SGs
-    │   ├── app.tf           todo-app-ecs task definition + service
-    │   ├── datadog_agent.tf Agent daemon, API key in Secrets Manager
-    │   ├── iam.tf           instance / execution / task roles
-    │   ├── github_oidc.tf   deploy role for GitHub Actions (main branch only)
-    │   └── templates/ecs_user_data.yaml.tftpl
-    └── terraform.tfvars.example
+│   └── trigger_scan.sh        Datadog Agentless on-demand scan for the EC2 and bucket (AWS)
+└── infra/
+    ├── shared/templates/user_data.sh.tftpl   VM bootstrap: freeze OS, Docker, Agent, build + run app
+    └── aws/terraform/
+        ├── versions.tf  providers.tf  variables.tf  outputs.tf
+        ├── network.tf   VPC, public subnets, IGW, open SG
+        ├── iam.tf       instance role + profile
+        ├── s3.tf        sensitive bucket + objects
+        ├── ec2.tf       old AMI, IMDSv1, user data
+        ├── ecs.tf       scenario 02 module call (count = enable_ecs)
+        ├── scenarios/ecs/
+        │   ├── main.tf  variables.tf  outputs.tf  versions.tf
+        │   ├── ecr.tf           repo (mutable tags, no scan on push)
+        │   ├── cluster.tf       cluster, old AL2 ECS AMI, launch template, ASG
+        │   ├── alb.tf           public ALB, HTTP listener, target group, SGs
+        │   ├── app.tf           todo-app-ecs task definition + service
+        │   ├── datadog_agent.tf Agent daemon, API key in Secrets Manager
+        │   ├── iam.tf           instance / execution / task roles
+        │   ├── github_oidc.tf   deploy role for GitHub Actions (main branch only)
+        │   └── templates/ecs_user_data.yaml.tftpl
+        └── terraform.tfvars.example
 ```
 
 ## Terraform state
 
 State lives in S3: `s3://tfstate-mdorn/datadog-cloud-security-examples/terraform.tfstate`
 (us-east-2, versioned, S3-native locking via `use_lockfile`), configured in
-`terraform/versions.tf`. Datadog ingests it (Terraform state ingestion is set up on the
+`infra/aws/terraform/versions.tf`. Datadog ingests it (Terraform state ingestion is set up on the
 Datadog side and needs read access to that bucket). The backend authenticates with
 `AWS_PROFILE` or the default credential chain, not `var.aws_profile`.
 State holds the Datadog API key (inside user data), so treat the bucket as sensitive.
 
 ## How the app gets onto the instance
 
-No registry. `ec2.tf` reads every file under `app/`, base64-encodes it into the user
+No registry. `infra/aws/terraform/ec2.tf` reads every file under `app/` (repo root), base64-encodes it into the user
 data template, and cloud-init writes it to `/opt/todo-app`, then runs
 `docker build` and `docker run -p 80:5000`. Consequences:
 
@@ -166,7 +170,7 @@ Two delivery paths, same `app/` source:
 
 How it fits together:
 
-- Off by default. `enable_ecs = true` in `terraform.tfvars` (needs the Datadog API key,
+- Off by default. `enable_ecs = true` in `infra/aws/terraform/terraform.tfvars` (needs the Datadog API key,
   like the EC2 Agent). Extra cost is about $35/month (ALB, t3.small, Secrets Manager).
 - Terraform creates the ECR repo, cluster, ALB, the first task definition revision, the
   service and the Agent daemon. The pipeline owns the running image: the service has
@@ -230,7 +234,7 @@ make scan                     # on-demand Agentless scan (needs DD_API_KEY, DD_A
 make gh-vars                  # scenario 02: set GitHub repo variables from terraform outputs
 make traffic                  # legit traffic + SQLi payloads to both apps (ARGS="--target ecs --rounds 3")
 python3 scripts/generate_fake_ssns.py > data/customer_records.txt
-cd terraform && terraform fmt -recursive && terraform validate
+make fmt && make validate          # or: terraform -chdir=infra/aws/terraform validate
 ```
 
 Local app check (does not touch AWS):
@@ -244,7 +248,7 @@ cd app && docker build -t todo-lab . && docker run --rm -p 8080:5000 todo-lab
 - Terraform: one file per concern, `snake_case` names, every resource gets
   `local.name_prefix` in its name and inherits `default_tags` from the provider.
 - Mark each intentional weakness with `# INTENTIONAL: <what> -> <expected Datadog finding>`.
-- New scenario = new Terraform files (or a module under `terraform/scenarios/`) plus a
+- New scenario = new Terraform files (or a module under `infra/<cloud>/terraform/scenarios/`) plus a
   section in `docs/misconfigurations.md` and an entry in `docs/roadmap.md`.
 - Vulnerable versions: pin exact versions, and add the CVE IDs in a comment next to the pin.
   Before adding a pin, check it still installs on the base image (old pins often
@@ -258,7 +262,7 @@ cd app && docker build -t todo-lab . && docker run --rm -p 8080:5000 todo-lab
 
 - The 2023 Ubuntu AMIs are **deprecated** by AWS, so the AMI lookup sets
   `include_deprecated = true`. If Canonical deregisters them, change
-  `ami_name_pattern` in `terraform.tfvars`.
+  `ami_name_pattern` in `infra/aws/terraform/terraform.tfvars`.
 - `python:3.9-buster` is EOL; its apt sources are repointed to `archive.debian.org`
   in the Dockerfile. If that mirror ever breaks, drop the `apt-get` step; the base image
   alone still carries hundreds of CVEs.

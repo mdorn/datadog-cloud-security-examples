@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 USER_AGENT = "dd-attack-path-lab-traffic/1.0"
-TERRAFORM_DIR = Path(__file__).resolve().parent.parent / "terraform"
+TERRAFORM_DIR = Path(__file__).resolve().parent.parent / "infra" / "aws" / "terraform"
 OUTPUTS = {"ec2": "app_url", "ecs": "ecs_app_url"}
 
 TASKS = [

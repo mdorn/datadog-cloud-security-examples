@@ -1,4 +1,11 @@
-TF := terraform -chdir=terraform
+# Which cloud's Terraform to drive: make plan CLOUD=azure   (default aws)
+CLOUD ?= aws
+TF := terraform -chdir=infra/$(CLOUD)/terraform
+
+# Targets that only exist for AWS (SSM shell, Agentless on-demand scan, ECS pipeline vars).
+define require_aws
+	@[ "$(CLOUD)" = "aws" ] || { echo "make $@ is AWS-only (CLOUD=$(CLOUD))."; exit 1; }
+endef
 
 # Datadog source code integration: the last commit that changed app/ (not HEAD), so the EC2
 # instance is only replaced when the app changes. Replacing it on every commit resets its
@@ -29,9 +36,11 @@ output:
 	$(TF) output
 
 shell:
+	$(require_aws)
 	eval "$$($(TF) output -raw ssm_command)"
 
 scan:
+	$(require_aws)
 	./scripts/trigger_scan.sh
 
 data:
@@ -44,9 +53,10 @@ app-local:
 # Scenario 02: set the GitHub repo variables the ECS workflow needs from terraform outputs.
 # Secrets are separate (prompted, never echoed): gh secret set DD_API_KEY; gh secret set DD_APP_KEY
 gh-vars:
+	$(require_aws)
 	@$(TF) output -raw ecs_cluster_name >/dev/null 2>&1 || { \
 	  echo "Scenario 02 isn't deployed (no ECS outputs in state)."; \
-	  echo "Set enable_ecs = true in terraform/terraform.tfvars, then make plan && make apply."; \
+	  echo "Set enable_ecs = true in infra/aws/terraform/terraform.tfvars, then make plan && make apply."; \
 	  exit 1; }
 	gh variable set AWS_ROLE_ARN       --body "$$($(TF) output -raw github_actions_role_arn)"
 	gh variable set AWS_REGION         --body "$$($(TF) output -raw region)"

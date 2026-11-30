@@ -5,7 +5,7 @@ FROM python:3.9-buster
 
 # Image source labels, added by Datadog.
 LABEL org.opencontainers.image.source="https://github.com/mdorn/datadog-cloud-security-examples"
-LABEL com.datadoghq.image.source_path="aws/app/Dockerfile"
+LABEL com.datadoghq.image.source_path="app/Dockerfile"
 
 # Buster's repos moved to archive.debian.org; repoint apt so the explicit installs below work.
 # INTENTIONAL: explicit OS packages frozen at their last buster version (no further fixes):

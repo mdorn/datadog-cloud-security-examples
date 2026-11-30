@@ -16,8 +16,8 @@ full of synthetic SSNs.
 ## Quickstart
 
 ```bash
-cp terraform/terraform.tfvars.example terraform/terraform.tfvars   # edit owner, region, profile
-make init             # state is in S3 (terraform/versions.tf); first time from local state: terraform -chdir=terraform init -migrate-state
+cp infra/aws/terraform/terraform.tfvars.example infra/aws/terraform/terraform.tfvars   # edit owner, region, profile
+make init             # state is in S3 (infra/aws/terraform/versions.tf)
 make plan
 make apply            # ~5 min until the app answers on app_url
 make output           # app_url, instance ARN, bucket name
@@ -30,13 +30,13 @@ the attack path; **Sensitive Data Scanner > Findings** for the SSN match in S3.
 ### Scenario 02: CI/CD to ECS (optional)
 
 ```bash
-# terraform/terraform.tfvars: enable_ecs = true   (needs TF_VAR_datadog_api_key)
+# infra/aws/terraform/terraform.tfvars: enable_ecs = true   (needs TF_VAR_datadog_api_key)
 make plan && make apply
 gh secret set DD_API_KEY          # prompted, not echoed
 gh secret set DD_APP_KEY          # app key with the appsec_vm_read scope
 make gh-vars                      # repo variables from terraform outputs
-gh workflow run ecs-build-scan-deploy.yml          # or push a change under aws/app/ to main
-terraform -chdir=terraform output -raw ecs_app_url
+gh workflow run ecs-build-scan-deploy.yml          # or push a change under app/ to main
+terraform -chdir=infra/aws/terraform output -raw ecs_app_url
 ```
 
 Then in Datadog: CI scan results under **Cloud Security > Vulnerabilities**, the

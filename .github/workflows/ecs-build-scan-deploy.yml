@@ -12,7 +12,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "aws/app/**"
+      - "app/**"
       - ".github/workflows/ecs-build-scan-deploy.yml"
   workflow_dispatch:
     inputs:
@@ -63,7 +63,7 @@ jobs:
             --build-arg DD_GIT_COMMIT_SHA="$IMAGE_TAG" \
             --label org.opencontainers.image.revision="$IMAGE_TAG" \
             -t "$REPO:$IMAGE_TAG" -t "$REPO:latest" \
-            aws/app
+            app
           echo "image=$REPO:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
           echo "repo=$REPO" >> "$GITHUB_OUTPUT"
 
@@ -86,7 +86,7 @@ jobs:
         # --fail-on X exits 2 if any vulnerability has severity >= X. "none" is the lowest
         # severity, not "off" (it fails on everything), so only pass the flag for high/critical.
         run: |
-          args=(--dockerfile aws/app/Dockerfile --tag service:todo-app-ecs)
+          args=(--dockerfile app/Dockerfile --tag service:todo-app-ecs)
           if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
           datadog-security-cli image "$IMAGE" "${args[@]}"
 
