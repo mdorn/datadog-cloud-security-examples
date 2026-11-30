@@ -30,3 +30,7 @@ output "task_family" {
 output "container_name" {
   value = local.service
 }
+
+output "github_actions_role_arn" {
+  value = aws_iam_role.github_deploy.arn
+}

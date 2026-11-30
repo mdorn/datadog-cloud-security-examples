@@ -67,3 +67,20 @@ output "ecs_task_family" {
 output "ecs_container_name" {
   value = one(module.ecs[*].container_name)
 }
+
+output "ecr_repository_name" {
+  value = one(module.ecs[*].ecr_repository_name)
+}
+
+output "github_actions_role_arn" {
+  description = "Repo variable AWS_ROLE_ARN for .github/workflows/ecs-build-scan-deploy.yml (make gh-vars)."
+  value       = one(module.ecs[*].github_actions_role_arn)
+}
+
+output "region" {
+  value = var.region
+}
+
+output "datadog_site" {
+  value = var.datadog_site
+}
