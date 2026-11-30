@@ -27,6 +27,17 @@ resource "aws_iam_role_policy_attachment" "instance_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# INTENTIONAL: the container instance role can read the SSN bucket -> attack path
+# ("EC2 instance with high/critical vulnerabilities is publicly accessible and can read sensitive data").
+# Realistic leak: with IMDSv1 and hop limit 2, every container on this host can fetch the
+# instance role's credentials, not just its own task role. Datadog evaluates the instance
+# (an ALB target) and its role; it doesn't model ECS task roles in attack paths.
+resource "aws_iam_role_policy" "instance_read_sensitive_bucket" {
+  name   = "read-sensitive-bucket"
+  role   = aws_iam_role.instance.id
+  policy = data.aws_iam_policy_document.app_read_sensitive_bucket.json
+}
+
 resource "aws_iam_instance_profile" "instance" {
   name = "${var.name_prefix}-instance-profile"
   role = aws_iam_role.instance.name

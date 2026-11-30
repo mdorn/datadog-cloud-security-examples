@@ -37,3 +37,13 @@ resource "aws_s3_object" "customer_records" {
   etag         = filemd5("${path.module}/../data/customer_records.txt")
   content_type = "text/plain"
 }
+
+# Same synthetic records as CSV: Sensitive Data Scanner's cloud storage docs call out CSV/JSON
+# explicitly, so this makes the bucket's "sensitive data" classification unambiguous.
+resource "aws_s3_object" "customer_records_csv" {
+  bucket       = aws_s3_bucket.sensitive.id
+  key          = "exports/customer_records.csv"
+  source       = "${path.module}/../data/customer_records.csv"
+  etag         = filemd5("${path.module}/../data/customer_records.csv")
+  content_type = "text/csv"
+}
