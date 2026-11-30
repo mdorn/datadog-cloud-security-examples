@@ -1,0 +1,9 @@
+#cloud-config
+# INTENTIONAL: freeze the old AMI. Amazon Linux 2 applies security updates on first boot by
+# default; turning that off keeps the host CVEs -> host vulnerability findings.
+repo_update: false
+repo_upgrade: none
+
+runcmd:
+  - echo "ECS_CLUSTER=${cluster_name}" >> /etc/ecs/ecs.config
+  - echo "ECS_ENABLE_CONTAINER_METADATA=true" >> /etc/ecs/ecs.config

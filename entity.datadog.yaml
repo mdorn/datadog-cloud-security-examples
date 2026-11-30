@@ -25,3 +25,34 @@ datadog:
     - repositoryURL: https://github.com/mdorn/datadog-cloud-security-examples.git
       paths:
         - aws/app/**
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: todo-app-ecs # DD_SERVICE in aws/terraform/scenarios/ecs/app.tf
+  displayName: Lab To-Do app (ECS)
+  description: Same to-do app built by GitHub Actions, scanned with the Datadog Security CLI, run on ECS (AWS scenario 02).
+  links:
+    - name: Source code
+      type: repo
+      provider: github
+      url: https://github.com/mdorn/datadog-cloud-security-examples/tree/main/aws/app
+    - name: CI/CD pipeline
+      type: repo
+      provider: github
+      url: https://github.com/mdorn/datadog-cloud-security-examples/blob/main/.github/workflows/ecs-build-scan-deploy.yml
+    - name: ECS infrastructure (Terraform)
+      type: repo
+      provider: github
+      url: https://github.com/mdorn/datadog-cloud-security-examples/tree/main/aws/terraform/scenarios/ecs
+spec:
+  lifecycle: experimental
+  tier: low
+  type: web
+  languages:
+    - python
+datadog:
+  codeLocations:
+    - repositoryURL: https://github.com/mdorn/datadog-cloud-security-examples.git
+      paths:
+        - aws/app/**

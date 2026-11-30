@@ -27,6 +27,21 @@ make scan             # optional: on-demand Agentless scan (DD_API_KEY, DD_APP_K
 Then in Datadog: **Security > Cloud Security** for misconfigurations, vulnerabilities and
 the attack path; **Sensitive Data Scanner > Findings** for the SSN match in S3.
 
+### Scenario 02: CI/CD to ECS (optional)
+
+```bash
+# terraform/terraform.tfvars: enable_ecs = true   (needs TF_VAR_datadog_api_key)
+make plan && make apply
+gh secret set DD_API_KEY          # prompted, not echoed
+gh secret set DD_APP_KEY          # app key with the appsec_vm_read scope
+make gh-vars                      # repo variables from terraform outputs
+gh workflow run ecs-build-scan-deploy.yml          # or push a change under aws/app/ to main
+terraform -chdir=terraform output -raw ecs_app_url
+```
+
+Then in Datadog: CI scan results under **Cloud Security > Vulnerabilities**, the
+`todo-app-ecs` service in APM, and a second attack path through the ALB.
+
 ## Teardown
 
 ```bash

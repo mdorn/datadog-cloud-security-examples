@@ -64,7 +64,7 @@ variable "install_datadog_agent" {
 }
 
 variable "datadog_api_key" {
-  description = "Datadog API key. Required only when install_datadog_agent = true."
+  description = "Datadog API key. Required when install_datadog_agent = true or enable_ecs = true."
   type        = string
   default     = ""
   sensitive   = true
@@ -95,4 +95,40 @@ variable "git_commit_sha" {
     condition     = var.git_commit_sha == "" || can(regex("^[0-9a-f]{40}$", var.git_commit_sha))
     error_message = "git_commit_sha must be a full 40-character lowercase hex SHA (or empty)."
   }
+}
+
+# ---------------------------------------------------------------------------
+# Scenario 02: CI/CD -> ECR -> ECS (EC2 launch type) on an old AMI
+# ---------------------------------------------------------------------------
+
+variable "enable_ecs" {
+  description = "Deploy scenario 02 (ECR, ECS cluster on an old AMI, public ALB, Datadog Agent daemon, GitHub OIDC role)."
+  type        = bool
+  default     = false
+}
+
+variable "public_subnet_b_cidr" {
+  description = "CIDR for the second public subnet (second AZ; the ALB needs two)."
+  type        = string
+  default     = "10.42.2.0/24"
+}
+
+variable "ecs_instance_type" {
+  description = "ECS container instance type. t3.small fits the Datadog Agent + the app."
+  type        = string
+  default     = "t3.small"
+}
+
+variable "ecs_ami_name_pattern" {
+  description = "Name filter for an OLD Amazon ECS-optimized AMI. The most recent match is used."
+  type        = string
+  # INTENTIONAL: Amazon Linux 2 ECS-optimized build from 2023 (AL2 is EOL 2026-06-30)
+  # -> host vulnerability findings (kernel, glibc, openssl, docker, containerd, ECS agent...)
+  default = "amzn2-ami-ecs-kernel-5.10-hvm-2.0.2023*-x86_64-ebs"
+}
+
+variable "github_repository" {
+  description = "GitHub repo (owner/name) allowed to assume the CI/CD deploy role via OIDC."
+  type        = string
+  default     = "mdorn/datadog-cloud-security-examples"
 }

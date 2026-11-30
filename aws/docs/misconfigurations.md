@@ -31,9 +31,42 @@ Datadog UI after the first scan and update this table.
 Internet → public EC2 (#1, #4) with critical vulns (#7, #12, #15) and IMDSv1 (#5) →
 instance role credentials (#9) → S3 bucket with SSNs (#11).
 
+## Scenario 02: CI/CD to ECR and ECS (`enable_ecs = true`)
+
+The app image and its weaknesses (#12 to #17) are the same. The image is built and scanned
+in GitHub Actions and runs as `todo-app-ecs`.
+
+| # | Where | Weakness | Expected Datadog finding |
+|---|---|---|---|
+| E1 | `scenarios/ecs/cluster.tf` + root `variables.tf` | Amazon Linux 2 ECS-optimized AMI from 2023 (AL2 EOL 2026-06-30, old Docker/containerd/ECS agent) | Host vulnerabilities on the container instance |
+| E2 | `scenarios/ecs/templates/ecs_user_data.yaml.tftpl` | `repo_upgrade: none` (no first-boot security updates) | Keeps E1 from self-healing |
+| E3 | `scenarios/ecs/cluster.tf` | IMDSv1 allowed on the launch template | Misconfiguration: EC2 should require IMDSv2 |
+| E4 | `scenarios/ecs/cluster.tf` | Root EBS volume unencrypted | Misconfiguration: EBS volume not encrypted |
+| E5 | `scenarios/ecs/cluster.tf` | Container instance has a public IP | Feeds exposure in the attack path |
+| E6 | `scenarios/ecs/cluster.tf` | Container Insights disabled | Misconfiguration: ECS cluster Container Insights |
+| E7 | `scenarios/ecs/ecr.tf` | Mutable image tags | Misconfiguration: ECR tag immutability |
+| E8 | `scenarios/ecs/ecr.tf` | No scan on push | Misconfiguration: ECR image scanning |
+| E9 | `scenarios/ecs/alb.tf` | Internet-facing ALB, SG 0.0.0.0/0:80 | "Publicly accessible" in the attack path |
+| E10 | `scenarios/ecs/alb.tf` | HTTP listener only, no HTTPS | Misconfiguration: ALB should use HTTPS |
+| E11 | `scenarios/ecs/alb.tf` | No access logs | Misconfiguration: ALB access logging |
+| E12 | `scenarios/ecs/alb.tf` | `drop_invalid_header_fields = false`, no deletion protection | Misconfiguration: ALB header / deletion protection |
+| E13 | `scenarios/ecs/iam.tf` | App task role can `s3:GetObject` / `s3:ListBucket` on the sensitive bucket | Edge from container to sensitive data |
+| E14 | `scenarios/ecs/app.tf` | Log group without KMS | Misconfiguration: CloudWatch log group encryption |
+| E15 | `scenarios/ecs/datadog_agent.tf` | Secret uses the AWS-managed key | Misconfiguration: Secrets Manager CMK |
+| E16 | `.github/workflows/ecs-build-scan-deploy.yml` | Scan is report-only by default (`fail_on = none`) | CI scan results in Cloud Security Vulnerabilities; vulnerable image still deploys |
+| E17 | `scenarios/ecs/github_oidc.tf` | `ecs:RegisterTaskDefinition` on `*` (AWS has no resource-level scoping) | Possible IAM finding (expected, scoped as far as AWS allows) |
+
+### The attack path in one line
+
+Internet → public ALB (E9) → `todo-app-ecs` with critical vulns (#12, #15, E1) on an IMDSv1
+host (E3) → task role credentials (E13) → S3 bucket with SSNs (#11).
+
 ## Not done on purpose (safety)
 
 - No SSH, no key pair, no Flask debug mode, no RCE-style endpoints.
 - The one injectable query (#16) is a read-only `SELECT` on the to-do SQLite file. No
   stacked queries, no extension loading, nothing sensitive in that database.
 - Bucket stays private (public access block on). Exposure is through the role only.
+- Scenario 02: the container instance accepts traffic only from the ALB, the deploy role
+  trusts only the main branch of this repo, and the Datadog API key is injected from
+  Secrets Manager rather than as a plain task definition env var.

@@ -1,0 +1,123 @@
+# Scenario 02 delivery path: build the to-do app image, scan it with the Datadog Security CLI,
+# push it to ECR and deploy it to ECS as todo-app-ecs.
+# (Scenario 01, the EC2 instance, still builds the image on the host from user data.)
+#
+# Setup (see aws/CLAUDE.md, "Scenario 02"):
+#   secrets: DD_API_KEY, DD_APP_KEY (app key scope: appsec_vm_read)
+#   vars:    AWS_ROLE_ARN, AWS_REGION, ECR_REPOSITORY, ECS_CLUSTER, ECS_SERVICE,
+#            ECS_TASK_FAMILY, ECS_CONTAINER_NAME, DD_SITE   (`make gh-vars` sets them)
+name: ECS build, scan, deploy (todo-app-ecs)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aws/app/**"
+      - ".github/workflows/ecs-build-scan-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      fail_on:
+        description: "Fail the pipeline on vulnerabilities at or above this severity (the image is vulnerable on purpose, so 'none' by default)"
+        type: choice
+        options: [none, high, critical]
+        default: none
+
+permissions:
+  id-token: write # OIDC to AWS
+  contents: read
+
+concurrency:
+  group: ecs-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-scan-deploy:
+    # Skip cleanly until scenario 02 is deployed and `make gh-vars` has run.
+    if: vars.ECS_CLUSTER != ''
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build image
+        id: build
+        env:
+          REPO: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}
+          GIT_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --build-arg DD_GIT_REPOSITORY_URL="$GIT_URL" \
+            --build-arg DD_GIT_COMMIT_SHA="$IMAGE_TAG" \
+            --label org.opencontainers.image.revision="$IMAGE_TAG" \
+            -t "$REPO:$IMAGE_TAG" -t "$REPO:latest" \
+            aws/app
+          echo "image=$REPO:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+
+      - name: Install Datadog Security CLI
+        run: |
+          DD_APT_KEY_URL="https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public"
+          curl -fsSL "$DD_APT_KEY_URL" | sudo gpg --dearmor -o /usr/share/keyrings/datadog-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/datadog-archive-keyring.gpg] https://apt.datadoghq.com/ stable datadog-security-cli" \
+            | sudo tee /etc/apt/sources.list.d/datadog-security-cli.list
+          sudo apt-get update
+          sudo apt-get install -y datadog-security-cli
+
+      - name: Scan image with Datadog
+        env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
+          DD_SITE: ${{ vars.DD_SITE || 'datadoghq.com' }}
+          IMAGE: ${{ steps.build.outputs.image }}
+          FAIL_ON: ${{ inputs.fail_on || 'none' }}
+        # Exit code 2 when --fail-on matches; "none" only reports.
+        run: |
+          datadog-security-cli image "$IMAGE" \
+            --dockerfile aws/app/Dockerfile \
+            --fail-on "$FAIL_ON" \
+            --tag service:todo-app-ecs
+
+      - name: Push image
+        env:
+          REPO: ${{ steps.build.outputs.repo }}
+        run: |
+          docker push "$REPO:$IMAGE_TAG"
+          docker push "$REPO:latest"
+
+      - name: Fetch current task definition
+        env:
+          FAMILY: ${{ vars.ECS_TASK_FAMILY }}
+        run: |
+          aws ecs describe-task-definition --task-definition "$FAMILY" \
+            --query taskDefinition > task-definition.json
+
+      - name: Render task definition with the new image
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ vars.ECS_CONTAINER_NAME }}
+          image: ${{ steps.build.outputs.image }}
+          environment-variables: |
+            DD_VERSION=${{ github.sha }}
+
+      - name: Deploy to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          service: ${{ vars.ECS_SERVICE }}
+          wait-for-service-stability: true
