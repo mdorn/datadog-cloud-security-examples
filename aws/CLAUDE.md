@@ -98,6 +98,7 @@ remove one.
 │   └── roadmap.md             next scenarios to add
 ├── scripts/
 │   ├── generate_fake_ssns.py  regenerates data/customer_records.txt
+│   ├── generate_traffic.py    demo traffic: legit requests + read-only SQLi payloads
 │   └── trigger_scan.sh        Datadog Agentless on-demand scan for the EC2 and bucket
 └── terraform/
     ├── versions.tf  providers.tf  variables.tf  outputs.tf
@@ -223,6 +224,7 @@ make destroy                  # terraform destroy (ask Matt first)
 make shell                    # SSM session to the instance
 make scan                     # on-demand Agentless scan (needs DD_API_KEY, DD_APP_KEY, DD_SITE)
 make gh-vars                  # scenario 02: set GitHub repo variables from terraform outputs
+make traffic                  # legit traffic + SQLi payloads to both apps (ARGS="--target ecs --rounds 3")
 python3 scripts/generate_fake_ssns.py > data/customer_records.txt
 cd terraform && terraform fmt -recursive && terraform validate
 ```
