@@ -223,7 +223,12 @@ How it fits together:
 - No SSH: Azure requires an admin key, which is generated and unused, and no NSG rule
   opens 22. Run one command on the VM with `make shell CLOUD=azure CMD="docker ps"`
   (`az vm run-command`). Boot log: `az vm boot-diagnostics get-boot-log -g <rg> -n <vm>`.
-- VM size `Standard_B2als_v2`, because `Standard_B2s` isn't offered to every subscription.
+- VM size `Standard_D2as_v4` (2 vCPU / 8 GB). Pick sizes by **quota**, not just availability:
+  `Standard_B2s` can be "NotAvailableForSubscription", and `Standard_B2als_v2` often has
+  0 cores of quota (apply fails with 409 `OperationNotAllowed ... standardBasv2Family`).
+  Check with `az vm list-usage --location eastus` (family limits) and
+  `az vm list-skus --location eastus --size <size>` (restrictions). v6 sizes need NVMe
+  disks, which this config doesn't set. A cheaper B-series size works after a quota increase.
 - **Sensitive Data Scanner only scans S3**, and Datadog auto-detects crown jewels only for S3.
   For the Azure attack path, add the storage account (`terraform output storage_account_id`)
   by hand on **Cloud Security > Crown Jewels**.
