@@ -40,8 +40,14 @@ variable "github_repository" {
 }
 
 variable "datadog_api_key" {
-  type      = string
-  sensitive = true
+  description = "Datadog API key for the Agent daemon (stored in Secrets Manager)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.datadog_api_key) > 0
+    error_message = "enable_ecs = true needs datadog_api_key (export TF_VAR_datadog_api_key)."
+  }
 }
 
 variable "datadog_site" {

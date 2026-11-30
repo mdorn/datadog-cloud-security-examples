@@ -64,7 +64,7 @@ variable "install_datadog_agent" {
 }
 
 variable "datadog_api_key" {
-  description = "Datadog API key. Required only when install_datadog_agent = true."
+  description = "Datadog API key. Required when install_datadog_agent = true or enable_ecs = true."
   type        = string
   default     = ""
   sensitive   = true
