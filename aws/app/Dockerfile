@@ -3,6 +3,10 @@
 # (Python 3.9, not 3.8: current ddtrace needs 3.9+ for APM, App and API Protection and IAST.)
 FROM python:3.9-buster
 
+# Image source labels, added by Datadog.
+LABEL org.opencontainers.image.source="https://github.com/mdorn/datadog-cloud-security-examples"
+LABEL com.datadoghq.image.source_path="aws/app/Dockerfile"
+
 # Buster's repos moved to archive.debian.org; repoint apt so the explicit installs below work.
 # INTENTIONAL: explicit OS packages frozen at their last buster version (no further fixes):
 # imagemagick (many CVEs), libxml2, openssl/libssl1.1, curl/libcurl4, sudo, git.
