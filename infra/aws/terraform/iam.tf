@@ -35,6 +35,20 @@ resource "aws_iam_role_policy" "read_sensitive_bucket" {
   policy = data.aws_iam_policy_document.read_sensitive_bucket.json
 }
 
+# INTENTIONAL: the same S3 read again as a customer-managed policy attached to the role.
+# Experiment: def-000-5op / def-002-s3s never fired with the inline grant alone, so this
+# tests whether Datadog's role -> bucket "can_read" edge is built from managed policies.
+resource "aws_iam_policy" "read_sensitive_bucket" {
+  name        = "${local.name_prefix}-read-sensitive-bucket"
+  description = "Lab: web host can read the sensitive bucket (managed copy of the inline grant)"
+  policy      = data.aws_iam_policy_document.read_sensitive_bucket.json
+}
+
+resource "aws_iam_role_policy_attachment" "read_sensitive_bucket" {
+  role       = aws_iam_role.app.name
+  policy_arn = aws_iam_policy.read_sensitive_bucket.arn
+}
+
 # Shell access through SSM Session Manager instead of SSH.
 resource "aws_iam_role_policy_attachment" "ssm" {
   role       = aws_iam_role.app.name
