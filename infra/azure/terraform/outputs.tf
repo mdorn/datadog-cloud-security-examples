@@ -25,8 +25,12 @@ output "storage_account" {
 }
 
 output "storage_account_id" {
-  description = "Mark this as a crown jewel in Datadog (Cloud Security > Crown Jewels)."
-  value       = azurerm_storage_account.sensitive.id
+  value = azurerm_storage_account.sensitive.id
+}
+
+output "storage_container_id" {
+  description = "Mark this blob container as a crown jewel in Datadog (Cloud Security > Crown Jewels); def-000-b9x matches containers."
+  value       = azurerm_storage_container.records.id
 }
 
 output "run_command" {

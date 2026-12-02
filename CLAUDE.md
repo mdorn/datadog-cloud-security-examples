@@ -230,8 +230,14 @@ How it fits together:
   `az vm list-skus --location eastus --size <size>` (restrictions). v6 sizes need NVMe
   disks, which this config doesn't set. A cheaper B-series size works after a quota increase.
 - **Sensitive Data Scanner only scans S3**, and Datadog auto-detects crown jewels only for S3.
-  For the Azure attack path, add the storage account (`terraform output storage_account_id`)
-  by hand on **Cloud Security > Crown Jewels**.
+  The Azure rule (def-000-b9x) matches `azure_storage_blob_container where @is_crown_jewel:true`,
+  so on **Cloud Security > Crown Jewels** add the **blob container** `customer-records`
+  (`terraform output storage_container_id`), not just the storage account.
+- The rule also walks VM → `microsoft_graph_service_principal` (the managed identity). Datadog
+  only collects service principals if the Azure integration's app registration has the
+  **Microsoft Graph application permissions** below, with admin consent. Without them there
+  are 0 service principals and 0 Azure identity risks, and the attack path can't form.
+  (Done for this lab's tenant on 2026-12-02.)
 
 ## Datadog setup (outside this repo)
 
@@ -265,7 +271,18 @@ sandbox account:
 6. Scenario 03 (Azure): the Azure integration for the subscription with Cloud Security
    **posture management** on; optionally Agentless Scanning for Azure (Terraform module
    "Terraform Datadog Agentless Scanner module for Azure"), though the Agent on the VM covers
-   host vulns. Mark the lab storage account as a **crown jewel** (see "Scenario 03").
+   host vulns. Mark the `customer-records` **blob container** as a **crown jewel** (see "Scenario 03").
+   Give the integration's app registration these Microsoft Graph **application** permissions and
+   grant admin consent (needs Privileged Role Administrator or Global Administrator):
+   AdministrativeUnit.Read.All, Application.Read.All, AuditLog.Read.All, Directory.Read.All,
+   Domain.Read.All, Group.Read.All, Policy.Read.All, PrivilegedAssignmentSchedule.Read.AzureADGroup,
+   PrivilegedEligibilitySchedule.Read.AzureADGroup, RoleManagement.Read.All, User.Read.All.
+   With the CLI (APP = the client ID on Datadog's Azure tile; IDs resolved from Graph):
+   ```bash
+   PERMS=$(az ad sp show --id 00000003-0000-0000-c000-000000000000 --query "appRoles[?contains(\`[\"AdministrativeUnit.Read.All\",\"Application.Read.All\",\"AuditLog.Read.All\",\"Directory.Read.All\",\"Domain.Read.All\",\"Group.Read.All\",\"Policy.Read.All\",\"PrivilegedAssignmentSchedule.Read.AzureADGroup\",\"PrivilegedEligibilitySchedule.Read.AzureADGroup\",\"RoleManagement.Read.All\",\"User.Read.All\"]\`, value)].id" -o tsv | sed 's/$/=Role/')
+   az ad app permission add --id "$APP" --api 00000003-0000-0000-c000-000000000000 --api-permissions $PERMS   # zsh: ${=PERMS}
+   az ad app permission admin-consent --id "$APP"
+   ```
 
 The bucket uses SSE-S3 (AES256), not KMS, so the Agentless scanner needs no extra key
 grants.
