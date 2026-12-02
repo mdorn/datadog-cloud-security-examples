@@ -77,12 +77,13 @@ Same app image and boot script as scenario 01 (#8, #12 to #17 apply), as `todo-a
 | A5 | `infra/azure/terraform/storage.tf` | Min TLS 1.0, shared key access on, public network access, no versioning/soft delete, no infrastructure encryption | Storage account misconfigurations |
 | A6 | `infra/azure/terraform/vm.tf` | No encryption at host, no disk encryption set, image-default patching | VM / disk encryption and patching misconfigurations |
 | A7 | `infra/azure/terraform/iam.tf` | VM managed identity has Storage Blob Data Reader on the storage account | Edge from VM to sensitive storage |
-| A8 | `infra/azure/terraform/storage.tf` + `data/` | Synthetic SSNs in `customer-records/exports/` | Crown jewel storage (marked by hand: Sensitive Data Scanner is S3-only) |
+| A8 | `infra/azure/terraform/storage.tf` + `data/` | Synthetic SSNs in `customer-records/exports/` | Crown jewel storage: mark the **blob container** by hand (Sensitive Data Scanner is S3-only; the rule matches `azure_storage_blob_container @is_crown_jewel:true`) |
 
 ### The attack path in one line
 
 Internet → public Azure VM (A1, A2) with critical vulns (A4, #12, #15) → managed identity
-(A7) → storage account with SSNs (A8, marked crown jewel).
+(A7, a Graph service principal: needs the integration's Graph permissions) → blob container
+with SSNs (A8, marked crown jewel).
 
 ## Not done on purpose (safety)
 

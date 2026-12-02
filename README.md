@@ -54,8 +54,9 @@ make plan CLOUD=azure && make apply CLOUD=azure    # ~5 min until the app answer
 make traffic ARGS="--target azure"
 ```
 
-Then mark the storage account (`terraform -chdir=infra/azure/terraform output -raw storage_account_id`)
-as a crown jewel in Datadog (**Cloud Security > Crown Jewels**); Sensitive Data Scanner doesn't scan Azure.
+Then, in Datadog, mark the blob container (`terraform -chdir=infra/azure/terraform output -raw storage_container_id`)
+as a crown jewel (**Cloud Security > Crown Jewels**); Sensitive Data Scanner doesn't scan Azure. The Azure
+integration's app registration also needs Microsoft Graph application permissions (see CLAUDE.md, Datadog setup step 6).
 
 ## Teardown
 

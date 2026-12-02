@@ -1,6 +1,6 @@
 # Storage account with synthetic SSNs (the Azure counterpart of the S3 bucket).
-# Sensitive Data Scanner only scans S3, so mark this account as a crown jewel in Datadog
-# (Cloud Security > Crown Jewels); see CLAUDE.md "Scenario 03".
+# Sensitive Data Scanner only scans S3, so mark the customer-records blob container as a crown
+# jewel in Datadog (Cloud Security > Crown Jewels); see CLAUDE.md "Scenario 03".
 resource "azurerm_storage_account" "sensitive" {
   name                     = substr(replace("${local.name_prefix}records", "-", ""), 0, 24)
   resource_group_name      = azurerm_resource_group.lab.name
