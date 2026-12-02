@@ -16,7 +16,7 @@ Datadog UI after the first scan and update this table.
 | 6 | `infra/aws/terraform/ec2.tf` | Root EBS volume unencrypted | Misconfiguration: EBS volume not encrypted (skipped if account default encryption is on) |
 | 7 | `infra/aws/terraform/ec2.tf` + `variables.tf` | Ubuntu 22.04 AMI from 2023 | Host vulnerabilities (kernel, openssl, glibc, sudo...) |
 | 8 | `infra/shared/templates/user_data.sh.tftpl` | unattended-upgrades disabled | Keeps #7 from self-healing |
-| 9 | `infra/aws/terraform/iam.tf` | Web host role can `s3:GetObject` / `s3:ListBucket` on the sensitive bucket | Edge from host to sensitive data in the attack path |
+| 9 | `infra/aws/terraform/iam.tf` | Web host role can `s3:GetObject` / `s3:ListBucket` on the sensitive bucket (granted twice: inline **and** a customer-managed policy, to test which one Datadog's `can_read` edge uses) | Edge from host to sensitive data in the attack path |
 | 10 | `infra/aws/terraform/s3.tf` | No versioning, no access logging | Misconfiguration: S3 versioning / access logging |
 | 11 | `data/customer_records.txt` + `.csv` | 25 synthetic SSNs in S3 (same records, text and CSV) | Sensitive Data Scanner: US Social Security Number |
 | 12 | `app/Dockerfile` | `python:3.9-buster` base (EOL Debian 10 + Python 3.9) | Container image vulnerabilities (OS packages) |
@@ -55,7 +55,7 @@ in GitHub Actions and runs as `todo-app-ecs`.
 | E14 | `infra/aws/terraform/scenarios/ecs/app.tf` | Log group without KMS | Misconfiguration: CloudWatch log group encryption |
 | E15 | `infra/aws/terraform/scenarios/ecs/datadog_agent.tf` | Secret uses the AWS-managed key | Misconfiguration: Secrets Manager CMK |
 | E16 | `.github/workflows/ecs-build-scan-deploy.yml` | Scan is report-only by default (`fail_on = none`) | CI scan results in Cloud Security Vulnerabilities; vulnerable image still deploys |
-| E18 | `infra/aws/terraform/scenarios/ecs/iam.tf` | **Container instance role** can also read the sensitive bucket (any container can use it via IMDSv1, hop limit 2) | The IAM edge Datadog evaluates for the ECS attack path (task roles aren't modeled) |
+| E18 | `infra/aws/terraform/scenarios/ecs/iam.tf` | **Container instance role** can also read the sensitive bucket (any container can use it via IMDSv1, hop limit 2; inline **and** managed, same experiment as #9) | The IAM edge Datadog evaluates for the ECS attack path (task roles aren't modeled) |
 | E17 | `infra/aws/terraform/scenarios/ecs/github_oidc.tf` | `ecs:RegisterTaskDefinition` on `*` (AWS has no resource-level scoping) | Possible IAM finding (expected, scoped as far as AWS allows) |
 
 ### The attack path in one line

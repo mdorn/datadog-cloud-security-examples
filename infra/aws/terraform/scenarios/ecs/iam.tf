@@ -38,6 +38,20 @@ resource "aws_iam_role_policy" "instance_read_sensitive_bucket" {
   policy = data.aws_iam_policy_document.app_read_sensitive_bucket.json
 }
 
+# INTENTIONAL: managed copy of the grant above (same experiment as the EC2 app role in
+# infra/aws/terraform/iam.tf: does Datadog's "can_read" edge need a managed policy?).
+resource "aws_iam_policy" "instance_read_sensitive_bucket" {
+  name        = "${var.name_prefix}-instance-read-sensitive-bucket"
+  description = "Lab: ECS container instance can read the sensitive bucket (managed copy of the inline grant)"
+  policy      = data.aws_iam_policy_document.app_read_sensitive_bucket.json
+  tags        = local.tags
+}
+
+resource "aws_iam_role_policy_attachment" "instance_read_sensitive_bucket" {
+  role       = aws_iam_role.instance.name
+  policy_arn = aws_iam_policy.instance_read_sensitive_bucket.arn
+}
+
 resource "aws_iam_instance_profile" "instance" {
   name = "${var.name_prefix}-instance-profile"
   role = aws_iam_role.instance.name
